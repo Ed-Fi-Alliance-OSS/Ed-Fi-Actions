@@ -374,6 +374,11 @@
     "deprecated": true
   },
   {
+    "actionLink": "slackapi/slack-github-action",
+    "actionVersion": "0bc3581177d9a0f8d555e07689384b376528e8fa",
+    "tag": "v4.1.0"
+  },
+  {
     "actionLink": "gradle/actions/setup-gradle",
     "actionVersion": "0bdd871935719febd78681f197cd39af5b6e16a6",
     "tag": "v4.2.2"
