@@ -27,6 +27,10 @@ const loadJsonFile = (filePath, logger) => {
     throw Error(`Config file ${filePath} contains invalid JSON.`);
   }
 
+  if (optionalFile === null || typeof optionalFile !== 'object' || Array.isArray(optionalFile)) {
+    throw Error(`Invalid config file ${filePath}: it must contain a JSON object.`);
+  }
+
   if (!Array.isArray(optionalFile.exclude)) {
     throw Error(`Invalid config file ${filePath}: 'exclude' must be an array.`);
   }

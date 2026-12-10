@@ -4,7 +4,7 @@
 // See the LICENSE and NOTICES files in the project root for more information.
 
 import { resolve, join, dirname } from 'path';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync } from 'fs';
 import { tmpdir } from 'os';
 import { jest } from '@jest/globals';
 import { fileURLToPath } from 'url';
@@ -363,6 +363,104 @@ describe('when testing for bidirectional (bidi) characters', () => {
       expect(exitCode).toBe(2);
       expect(mockLogger.error).toHaveBeenCalledWith(
         expect.objectContaining({ message: expect.stringContaining('maxFileSizeBytes') }),
+      );
+    });
+  });
+
+  describe('skipped files', () => {
+    const trojanLine = `before ${String.fromCodePoint(0x202e)} after`;
+
+    let tempDir;
+    let scanDir;
+
+    beforeEach(() => {
+      mockLogger.mockClear();
+      tempDir = mkdtempSync(join(tmpdir(), 'bidi-scanner-skip-'));
+      scanDir = join(tempDir, 'scan');
+      mkdirSync(scanDir);
+    });
+
+    afterEach(() => {
+      rmSync(tempDir, { recursive: true, force: true });
+    });
+
+    const scanWithLimit = (maxFileSizeBytes) => {
+      const configFile = join(tempDir, 'config.json');
+      writeFileSync(configFile, JSON.stringify({ exclude: [], maxFileSizeBytes }));
+      return processFiles(mockLogger, ['-d', scanDir, '-c', configFile]);
+    };
+
+    it('reports every skipped file in a single warning', () => {
+      // GitHub shows at most 10 warning annotations per step, so one warning
+      // per skipped file can hide some of them.
+      ['one.xml', 'two.xml', 'three.xml'].forEach((name) => writeFileSync(join(scanDir, name), 'more than five bytes'));
+
+      const exitCode = scanWithLimit(5);
+
+      expect(exitCode).toBe(0);
+      expect(mockLogger.warn).toHaveBeenCalledTimes(1);
+      const [message] = mockLogger.warn.mock.calls[0];
+      expect(message).toContain('3 files were skipped');
+      ['one.xml', 'two.xml', 'three.xml'].forEach((name) => expect(message).toContain(name));
+    });
+
+    it('does not warn when no file is skipped', () => {
+      writeFileSync(join(scanDir, 'small.xml'), 'clean');
+
+      const exitCode = scanWithLimit(1024);
+
+      expect(exitCode).toBe(0);
+      expect(mockLogger.warn).not.toHaveBeenCalled();
+    });
+
+    // Creating a symlink needs extra privileges on Windows; CI runs on Linux.
+    const canSymlink = (() => {
+      const probeDir = mkdtempSync(join(tmpdir(), 'bidi-scanner-probe-'));
+      try {
+        symlinkSync(join(probeDir, 'missing'), join(probeDir, 'link'));
+        return true;
+      } catch {
+        return false;
+      } finally {
+        rmSync(probeDir, { recursive: true, force: true });
+      }
+    })();
+
+    (canSymlink ? it : it.skip)('skips a file it cannot read and still scans the others', () => {
+      // A symlink whose target does not exist cannot be opened. Names are
+      // chosen so the broken link sorts before the file with the bidi char.
+      symlinkSync(join(scanDir, 'missing.txt'), join(scanDir, 'a-broken-link.txt'));
+      writeFileSync(join(scanDir, 'z-trojan.txt'), trojanLine);
+
+      const exitCode = scanWithLimit(1024);
+
+      expect(exitCode).toBe(1);
+      expect(mockLogger.error).toHaveBeenCalledWith(expect.stringContaining('z-trojan.txt'));
+      expect(mockLogger.warn).toHaveBeenCalledWith(expect.stringContaining('a-broken-link.txt'));
+    });
+  });
+
+  describe('config file contents', () => {
+    let tempDir;
+
+    beforeEach(() => {
+      mockLogger.mockClear();
+      tempDir = mkdtempSync(join(tmpdir(), 'bidi-scanner-config-'));
+    });
+
+    afterEach(() => {
+      rmSync(tempDir, { recursive: true, force: true });
+    });
+
+    it.each([['null'], ['[]'], ['5'], ['"text"']])('rejects a config file containing %s', (json) => {
+      const configFile = join(tempDir, 'config.json');
+      writeFileSync(configFile, json);
+
+      const exitCode = processFiles(mockLogger, ['-d', tempDir, '-c', configFile]);
+
+      expect(exitCode).toBe(2);
+      expect(mockLogger.error).toHaveBeenCalledWith(
+        expect.objectContaining({ message: expect.stringContaining('must contain a JSON object') }),
       );
     });
   });
