@@ -4,7 +4,7 @@
 // See the LICENSE and NOTICES files in the project root for more information.
 
 import { resolve, join, dirname } from 'path';
-import { mkdtempSync, writeFileSync, rmSync } from 'fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { jest } from '@jest/globals';
 import { fileURLToPath } from 'url';
@@ -299,6 +299,71 @@ describe('when testing for bidirectional (bidi) characters', () => {
 
     it('does not log an error', () => {
       expect(mockLogger.error).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('file size limit', () => {
+    // "before " (7 bytes) + U+202E (3 bytes in UTF-8) + " after" (6 bytes)
+    const trojanLine = `before ${String.fromCodePoint(0x202e)} after`;
+    const trojanLineBytes = 16;
+    const tenMiB = 10 * 1024 * 1024;
+
+    let tempDir;
+
+    // Scans a temp directory holding one file with a bidi char, using a config
+    // file built from `configOverrides`.
+    const scanWithConfig = (fileContents, configOverrides) => {
+      tempDir = mkdtempSync(join(tmpdir(), 'bidi-scanner-size-'));
+      const scanDir = join(tempDir, 'scan');
+      mkdirSync(scanDir);
+      writeFileSync(join(scanDir, 'sample.xml'), fileContents);
+
+      const configFile = join(tempDir, 'config.json');
+      writeFileSync(configFile, JSON.stringify({ exclude: [], ...configOverrides }));
+
+      return processFiles(mockLogger, ['-d', scanDir, '-c', configFile]);
+    };
+
+    beforeEach(() => mockLogger.mockClear());
+
+    afterEach(() => {
+      rmSync(tempDir, { recursive: true, force: true });
+    });
+
+    it('skips a file over 10 MiB when maxFileSizeBytes is not set', () => {
+      const exitCode = scanWithConfig('a'.repeat(tenMiB) + trojanLine, {});
+
+      expect(exitCode).toBe(0);
+      expect(mockLogger.warn).toHaveBeenCalledWith(expect.stringContaining('sample.xml'));
+    });
+
+    it('scans a file over 10 MiB when maxFileSizeBytes is larger than the file', () => {
+      const exitCode = scanWithConfig('a'.repeat(tenMiB) + trojanLine, { maxFileSizeBytes: 2 * tenMiB });
+
+      expect(exitCode).toBe(1);
+      expect(mockLogger.error).toHaveBeenCalledWith(expect.stringContaining('U+202E'));
+    });
+
+    it('skips a file larger than a maxFileSizeBytes below the default', () => {
+      const exitCode = scanWithConfig(trojanLine, { maxFileSizeBytes: trojanLineBytes - 1 });
+
+      expect(exitCode).toBe(0);
+      expect(mockLogger.warn).toHaveBeenCalledWith(expect.stringContaining('sample.xml'));
+    });
+
+    it('scans a file whose size equals maxFileSizeBytes', () => {
+      const exitCode = scanWithConfig(trojanLine, { maxFileSizeBytes: trojanLineBytes });
+
+      expect(exitCode).toBe(1);
+    });
+
+    it.each([['50MB'], [0], [-1], [1.5], [null]])('rejects maxFileSizeBytes of %p', (value) => {
+      const exitCode = scanWithConfig('clean', { maxFileSizeBytes: value });
+
+      expect(exitCode).toBe(2);
+      expect(mockLogger.error).toHaveBeenCalledWith(
+        expect.objectContaining({ message: expect.stringContaining('maxFileSizeBytes') }),
+      );
     });
   });
 });

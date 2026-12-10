@@ -31,16 +31,28 @@ const loadJsonFile = (filePath, logger) => {
     throw Error(`Invalid config file ${filePath}: 'exclude' must be an array.`);
   }
 
+  if ('maxFileSizeBytes' in optionalFile) {
+    const { maxFileSizeBytes } = optionalFile;
+    if (!Number.isSafeInteger(maxFileSizeBytes) || maxFileSizeBytes <= 0) {
+      throw Error(`Invalid config file ${filePath}: 'maxFileSizeBytes' must be a positive whole number of bytes.`);
+    }
+  }
+
   return optionalFile;
 };
 
+// Returns `{ exclude, maxFileSizeBytes }`: the default excludes plus any from
+// the optional config file, and the file's size limit or the default one.
 const readConfig = (optionalConfigFile, logger) => {
   if (optionalConfigFile) {
     const optionalConfig = loadJsonFile(optionalConfigFile, logger);
-    return [...config.exclude, ...optionalConfig.exclude];
+    return {
+      exclude: [...config.exclude, ...optionalConfig.exclude],
+      maxFileSizeBytes: optionalConfig.maxFileSizeBytes ?? config.maxFileSizeBytes,
+    };
   }
 
-  return config.exclude;
+  return { exclude: config.exclude, maxFileSizeBytes: config.maxFileSizeBytes };
 };
 
 export { readConfig };

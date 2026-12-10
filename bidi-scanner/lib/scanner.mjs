@@ -7,10 +7,9 @@ import { statSync, readFileSync } from 'fs';
 import { resolve } from 'path';
 import { globSync } from 'glob';
 import { hasTrojanSource } from './detector.mjs';
+import { config } from './defaultConfig.mjs';
 
-const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
-
-const scanDirectory = (directory, recursive, ignore, logger) => {
+const scanDirectory = (directory, recursive, ignore, logger, maxFileSizeBytes = config.maxFileSizeBytes) => {
   let found = false;
 
   const root = resolve(directory);
@@ -32,8 +31,8 @@ const scanDirectory = (directory, recursive, ignore, logger) => {
 
     if (!stat.isFile()) return;
 
-    if (stat.size > MAX_FILE_SIZE) {
-      logger.warn(`Skipping '${fullPath}': file size ${stat.size} bytes exceeds ${MAX_FILE_SIZE}-byte limit`);
+    if (stat.size > maxFileSizeBytes) {
+      logger.warn(`Skipping '${fullPath}': file size ${stat.size} bytes exceeds ${maxFileSizeBytes}-byte limit`);
       return;
     }
 

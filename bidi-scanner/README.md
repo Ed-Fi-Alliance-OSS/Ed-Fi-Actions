@@ -75,3 +75,19 @@ This excludes:
 * All `.sh` files in `.github/scripts/`
 * All `.ai` files anywhere
 * The file `excluded.js` in the root
+
+### File size limit
+
+Files larger than 10 MiB (10485760 bytes) are skipped rather than read into
+memory, and each one is reported as a warning. To scan larger files, set
+`maxFileSizeBytes` in the config file:
+
+```json
+{
+  "exclude": [],
+  "maxFileSizeBytes": 52428800
+}
+```
+
+The value must be a positive whole number of bytes. `exclude` is still
+required, even if it is empty.
