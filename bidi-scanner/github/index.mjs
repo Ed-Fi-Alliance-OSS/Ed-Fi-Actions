@@ -18,11 +18,12 @@ try {
 
   const logger = initializeLogging();
 
-  const ignore = readConfig(configFile, logger);
+  const { exclude, maxFileSizeBytes } = readConfig(configFile, logger);
 
-  info(`Excluding the following file types: ${JSON.stringify(ignore)}`);
+  info(`Excluding the following file types: ${JSON.stringify(exclude)}`);
+  info(`Skipping files larger than ${maxFileSizeBytes} bytes`);
 
-  const found = scanDirectory(directory, recursive, ignore, logger);
+  const found = scanDirectory(directory, recursive, exclude, logger, maxFileSizeBytes);
 
   if (found) {
     setFailed('Bidirectional characters were encountered, please review log');

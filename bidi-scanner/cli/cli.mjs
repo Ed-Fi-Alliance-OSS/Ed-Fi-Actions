@@ -56,11 +56,12 @@ const processFiles = (logger, args) => {
       throw Error(`Directory '${directory}' does not exist.`);
     }
 
-    const ignore = readConfig(configFile, logger);
+    const { exclude, maxFileSizeBytes } = readConfig(configFile, logger);
 
-    logger.info(`Excluding the following file types: ${JSON.stringify(ignore)}`);
+    logger.info(`Excluding the following file types: ${JSON.stringify(exclude)}`);
+    logger.info(`Skipping files larger than ${maxFileSizeBytes} bytes`);
 
-    const found = scanDirectory(directory, recursive, ignore, logger);
+    const found = scanDirectory(directory, recursive, exclude, logger, maxFileSizeBytes);
 
     if (found) {
       return 1;

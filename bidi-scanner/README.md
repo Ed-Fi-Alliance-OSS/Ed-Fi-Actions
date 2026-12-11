@@ -75,3 +75,26 @@ This excludes:
 * All `.sh` files in `.github/scripts/`
 * All `.ai` files anywhere
 * The file `excluded.js` in the root
+
+### File size limit
+
+Files larger than 10 MiB (10485760 bytes) are skipped rather than read into
+memory. To scan larger files, set `maxFileSizeBytes` in the config file:
+
+```json
+{
+  "exclude": [],
+  "maxFileSizeBytes": 52428800
+}
+```
+
+The value must be a positive whole number of bytes. `exclude` is still
+required, even if it is empty.
+
+A file that cannot be read is also skipped, and the scan carries on with the
+other files. Examples are a symbolic link whose target is missing, or a file
+too large for Node.js to hold as one string (about 512 MiB), even when
+`maxFileSizeBytes` allows it.
+
+Skipped files do not fail the scan. They are listed together in one warning at
+the end, with the reason for each.

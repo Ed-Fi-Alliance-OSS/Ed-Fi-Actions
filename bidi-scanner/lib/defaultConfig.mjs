@@ -71,6 +71,9 @@ const config = {
     '**/*.vsdx',
     '**/*.pbix',
   ],
+  // Files larger than this are skipped rather than read into memory. A
+  // repository can raise or lower it with `maxFileSizeBytes` in its config file.
+  maxFileSizeBytes: 10 * 1024 * 1024, // 10 MiB
 };
 
 export { config };
